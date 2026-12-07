@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lapor Kondisi Jalan - Dinas PUPR Provinsi Bali</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar-pupr { background-color: #14452f; }
+        .card { border: none; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.07); }
+        .btn-pupr { background-color: #14452f; color: #fff; font-weight: 600; }
+        .btn-pupr:hover { background-color: #0e3322; color: #fff; }
+        #previewImg { max-height: 240px; border-radius: 10px; object-fit: cover; display: none; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark navbar-pupr mb-4">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Dinas PUPR Provinsi Bali | Layanan Pengaduan Infrastruktur Jalan</a>
+    </div>
+</nav>
+
+<div class="container mb-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="card p-4">
+                <h5 class="fw-bold mb-1">Formulir Pelaporan Kondisi Jalan</h5>
+                <p class="text-muted small mb-4">Unggah dokumentasi foto lapangan untuk klasifikasi kondisi jalan dan penentuan prioritas penanganan.</p>
+
+                <form id="formLaporan">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Foto Dokumentasi Jalan (JPG / PNG)</label>
+                        <input type="file" class="form-control" id="fileFoto" name="file" accept="image/jpeg,image/png" onchange="tampilPratinjau(this)" required>
+                        <div class="mt-3 text-center">
+                            <img id="previewImg" class="img-fluid shadow-sm" alt="Pratinjau Foto Jalan">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Wilayah Kecamatan</label>
+                        <select class="form-select" id="kecamatan" name="kecamatan" onchange="isiKoordinat(this.value)" required>
+                            <option value="">-- Pilih Wilayah Kecamatan --</option>
+                            <option value="Denpasar Selatan">Denpasar Selatan</option>
+                            <option value="Denpasar Barat">Denpasar Barat</option>
+                            <option value="Denpasar Timur">Denpasar Timur</option>
+                            <option value="Denpasar Utara">Denpasar Utara</option>
+                            <option value="Kuta">Kuta</option>
+                            <option value="Kuta Selatan">Kuta Selatan</option>
+                            <option value="Kuta Utara">Kuta Utara</option>
+                            <option value="Mengwi">Mengwi</option>
+                            <option value="Ubud">Ubud</option>
+                            <option value="Gianyar">Gianyar</option>
+                            <option value="Tabanan">Tabanan</option>
+                        </select>
+                        <small class="text-muted">Koordinat otomatis menyesuaikan kecamatan yang dipilih.</small>
+                    </div>
+
+                    <div class="row g-3 mb-3 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold">Garis Lintang (Latitude)</label>
+                            <input type="text" class="form-control bg-light" id="latitude" name="latitude" placeholder="Otomatis terisi" required>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold">Garis Bujur (Longitude)</label>
+                            <input type="text" class="form-control bg-light" id="longitude" name="longitude" placeholder="Otomatis terisi" required>
+                        </div>
+                        <div class="col-md-2">
+                            <button type="button" class="btn btn-outline-secondary w-100" onclick="ambilGps()" title="Gunakan GPS Perangkat">GPS</button>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">Keterangan Lokasi / Patokan Jalan</label>
+                        <textarea class="form-control" id="keterangan" name="keterangan" rows="2" placeholder="Contoh: Jl. Bypass Ngurah Rai depan perempatan..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-pupr w-100 py-2" id="btnSubmit">Kirim & Evaluasi Kondisi Jalan</button>
+                </form>
+
+                <!-- Kotak Hasil Evaluasi Publik -->
+                <div id="hasilBox" class="alert mt-4 d-none" role="alert">
+                    <h6 class="fw-bold mb-2">Laporan Berhasil Dikirim — Hasil Klasifikasi Sistem:</h6>
+                    <ul class="mb-1 small">
+                        <li><strong>Status Kondisi Jalan:</strong> <span id="resKelas" class="fw-bold"></span></li>
+                        <li><strong>Tingkat Keyakinan Klasifikasi:</strong> <span id="resConf"></span>%</li>
+                        <li><strong>Rekomendasi Tindak Lanjut:</strong> <span id="resRekom" class="fw-bold"></span></li>
+                    </ul>
+                    <small class="text-muted d-block mt-2">Terima kasih, laporan Anda telah tercatat untuk ditindaklanjuti oleh tim teknis Dinas PUPR.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const dataKoordinat = {
+        "Denpasar Selatan": [-8.6901, 115.2201],
+        "Denpasar Barat": [-8.6675, 115.2025],
+        "Denpasar Timur": [-8.6458, 115.2385],
+        "Denpasar Utara": [-8.6251, 115.2165],
+        "Kuta": [-8.7235, 115.1765],
+        "Kuta Selatan": [-8.7985, 115.1628],
+        "Kuta Utara": [-8.6412, 115.1585],
+        "Mengwi": [-8.5415, 115.1742],
+        "Ubud": [-8.5069, 115.2625],
+        "Gianyar": [-8.5445, 115.3255],
+        "Tabanan": [-8.5385, 115.1252]
+    };
+
+    function isiKoordinat(kec) {
+        const latField = document.getElementById('latitude');
+        const lngField = document.getElementById('longitude');
+        if (dataKoordinat[kec]) {
+            const acakLat = (Math.random() - 0.5) * 0.008;
+            const acakLng = (Math.random() - 0.5) * 0.008;
+            latField.value = (dataKoordinat[kec][0] + acakLat).toFixed(4);
+            lngField.value = (dataKoordinat[kec][1] + acakLng).toFixed(4);
+        } else {
+            latField.value = '';
+            lngField.value = '';
+        }
+    }
+
+    function tampilPratinjau(input) {
+        const preview = document.getElementById('previewImg');
+        if (input.files && input.files[0]) {
+            preview.src = URL.createObjectURL(input.files[0]);
+            preview.style.display = 'inline-block';
+        }
+    }
+
+    function ambilGps() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(pos) {
+                document.getElementById('latitude').value = pos.coords.latitude.toFixed(4);
+                document.getElementById('longitude').value = pos.coords.longitude.toFixed(4);
+            }, function() {
+                alert("Akses GPS browser diblokir. Silakan pilih kecamatan agar koordinat terisi otomatis.");
+            });
+        }
+    }
+
+    document.getElementById('formLaporan').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btnSubmit');
+        const hasilBox = document.getElementById('hasilBox');
+
+        btn.disabled = true;
+        btn.innerText = 'Memproses Evaluasi Citra...';
+        hasilBox.classList.add('d-none');
+
+        const formData = new FormData(this);
+
+        try {
+            const response = await fetch('/api/predict', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+
+            if (response.ok) {
+                document.getElementById('resKelas').innerText = data.kelas_kerusakan;
+                document.getElementById('resConf').innerText = data.confidence;
+                document.getElementById('resRekom').innerText = data.rekomendasi;
+
+                hasilBox.className = 'alert mt-4 ';
+                if (data.kelas_kerusakan === 'Rusak Berat') {
+                    hasilBox.classList.add('alert-danger');
+                } else if (data.kelas_kerusakan === 'Rusak Ringan') {
+                    hasilBox.classList.add('alert-warning');
+                } else {
+                    hasilBox.classList.add('alert-success');
+                }
+            } else {
+                alert('Terjadi kesalahan: ' + (data.detail || 'Gagal memproses data'));
+            }
+        } catch (err) {
+            alert('Gagal terhubung ke server.');
+        } finally {
+            btn.disabled = false;
+            btn.innerText = 'Kirim & Evaluasi Kondisi Jalan';
+        }
+    });
+</script>
+</body>
+</html>

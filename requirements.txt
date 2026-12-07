@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+python-multipart
+jinja2
+pymongo
+dnspython
+tensorflow
+opencv-python-headless
+scikit-image
+scikit-learn
+pillow
+numpy

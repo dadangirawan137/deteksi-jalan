@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Monitoring Jalan - Dinas PUPR Provinsi Bali</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar-pupr { background-color: #14452f; }
+        #map { height: 370px; width: 100%; border-radius: 10px; background: #e2e8f0; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+        .badge-baik { background-color: #198754; color: #fff; }
+        .badge-ringan { background-color: #ffc107; color: #000; }
+        .badge-berat { background-color: #dc3545; color: #fff; }
+        .progress { height: 26px; border-radius: 8px; background-color: #e9ecef; font-size: 12px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark navbar-pupr mb-4">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/dashboard">Dinas PUPR Provinsi Bali | Sistem Monitoring Kondisi Jalan</a>
+        <div class="ms-auto">
+            <a href="/" class="btn btn-outline-light btn-sm">+ Input Laporan Baru</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container mb-5">
+    <!-- 4 Kartu Ringkasan -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card p-3 border-start border-4 border-primary">
+                <small class="text-muted fw-semibold">Total Laporan Masuk</small>
+                <h3 class="fw-bold mb-0 mt-1" id="totalLaporan">0</h3>
+                <small class="text-muted">100% dari total aduan</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 border-start border-4 border-success">
+                <small class="text-muted fw-semibold">Kondisi Baik</small>
+                <h3 class="fw-bold text-success mb-0 mt-1" id="totalBaik">0</h3>
+                <small class="text-success fw-semibold" id="persenBaik">0% dari total</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 border-start border-4 border-warning">
+                <small class="text-muted fw-semibold">Rusak Ringan</small>
+                <h3 class="fw-bold text-warning mb-0 mt-1" id="totalRingan">0</h3>
+                <small class="text-warning fw-semibold" id="persenRingan">0% dari total</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 border-start border-4 border-danger">
+                <small class="text-muted fw-semibold">Rusak Berat</small>
+                <h3 class="fw-bold text-danger mb-0 mt-1" id="totalBerat">0</h3>
+                <small class="text-danger fw-semibold" id="persenBerat">0% dari total</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Baris Peta & Grafik Batang per Kecamatan -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-5">
+            <div class="card p-3 h-100">
+                <h6 class="fw-bold mb-3">Peta Sebaran Kondisi Jalan di Bali</h6>
+                <div id="map"></div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0">Grafik Kondisi Jalan per Kecamatan</h6>
+                    <div class="small">
+                        <span class="badge bg-success">Baik</span>
+                        <span class="badge bg-warning text-dark">Rusak Ringan</span>
+                        <span class="badge bg-danger">Rusak Berat</span>
+                    </div>
+                </div>
+                <div id="grafikContainer" class="d-flex flex-column gap-3 mt-2">
+                    <p class="text-muted text-center my-5">Memuat grafik...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabel Riwayat & Prioritas Perbaikan -->
+    <div class="card p-4">
+        <h6 class="fw-bold mb-3">Daftar Laporan & Rekomendasi Prioritas Penanganan</h6>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Waktu Lapor</th>
+                        <th>Dokumentasi</th>
+                        <th>Kecamatan</th>
+                        <th>Koordinat</th>
+                        <th>Status Kondisi</th>
+                        <th>Tingkat Keyakinan</th>
+                        <th>Prioritas Penanganan</th>
+                        <th>Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelLaporan">
+                    <tr><td colspan="8" class="text-center text-muted">Memuat data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    async function muatDashboard() {
+        let map = null;
+        try {
+            if (typeof L !== 'undefined') {
+                map = L.map('map').setView([-8.65, 115.21], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(map);
+            }
+        } catch (e) { console.log("Peta tidak termuat:", e); }
+
+        // Ambil Data Laporan dari API
+        const resReports = await fetch('/api/reports?v=' + Date.now());
+        const jsonReports = await resReports.json();
+        const reports = jsonReports.data || [];
+
+        let countBaik = 0, countRingan = 0, countBerat = 0;
+        const tbody = document.getElementById('tabelLaporan');
+        tbody.innerHTML = '';
+
+        if (reports.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">Belum ada laporan masuk.</td></tr>';
+        }
+
+        reports.forEach(item => {
+            const status = item.prediksi.kelas_kerusakan;
+            let badgeClass = 'badge-baik';
+            let warnaMarker = '#198754';
+
+            if (status === 'Rusak Berat') {
+                countBerat++;
+                badgeClass = 'badge-berat';
+                warnaMarker = '#dc3545';
+            } else if (status === 'Rusak Ringan') {
+                countRingan++;
+                badgeClass = 'badge-ringan';
+                warnaMarker = '#ffc107';
+            } else {
+                countBaik++;
+            }
+
+            if (map && item.lokasi) {
+                L.circleMarker([item.lokasi.lat, item.lokasi.lng], {
+                    radius: 9,
+                    fillColor: warnaMarker,
+                    color: '#fff',
+                    weight: 2,
+                    fillOpacity: 0.9
+                }).addTo(map).bindPopup(`<b>${item.kecamatan}</b><br>Status: ${status}`);
+            }
+
+            tbody.innerHTML += `
+                <tr>
+                    <td><small>${item.waktu_lapor}</small></td>
+                    <td><img src="${item.file_gambar}" width="65" height="45" style="object-fit: cover; border-radius: 6px;"></td>
+                    <td class="fw-semibold">${item.kecamatan}</td>
+                    <td><small>${item.lokasi.lat}, ${item.lokasi.lng}</small></td>
+                    <td><span class="badge ${badgeClass} px-2 py-1">${status}</span></td>
+                    <td>${item.prediksi.confidence}%</td>
+                    <td><small class="fw-semibold">${item.prediksi.rekomendasi_prioritas}</small></td>
+                    <td><small>${item.keterangan || '-'}</small></td>
+                </tr>
+            `;
+        });
+
+        const totalAll = reports.length;
+        document.getElementById('totalLaporan').innerText = totalAll;
+        document.getElementById('totalBaik').innerText = countBaik;
+        document.getElementById('totalRingan').innerText = countRingan;
+        document.getElementById('totalBerat').innerText = countBerat;
+
+        document.getElementById('persenBaik').innerText = totalAll ? `${Math.round((countBaik / totalAll) * 100)}% dari total` : '0% dari total';
+        document.getElementById('persenRingan').innerText = totalAll ? `${Math.round((countRingan / totalAll) * 100)}% dari total` : '0% dari total';
+        document.getElementById('persenBerat').innerText = totalAll ? `${Math.round((countBerat / totalAll) * 100)}% dari total` : '0% dari total';
+
+        // Gambar Grafik Batang per Kecamatan
+        const resStats = await fetch('/api/stats?v=' + Date.now());
+        const jsonStats = await resStats.json();
+        const stats = jsonStats.statistik_kecamatan || [];
+        const grafikBox = document.getElementById('grafikContainer');
+
+        if (stats.length === 0) {
+            grafikBox.innerHTML = '<p class="text-muted text-center my-5">Belum ada data statistik kecamatan.</p>';
+            return;
+        }
+
+        grafikBox.innerHTML = '';
+        stats.forEach(s => {
+            const b = s.baik || 0;
+            const r = s.rusak_ringan || 0;
+            const rb = s.rusak_berat || 0;
+            const tot = b + r + rb || 1;
+
+            const pctB = Math.round((b / tot) * 100);
+            const pctR = Math.round((r / tot) * 100);
+            const pctRB = Math.round((rb / tot) * 100);
+
+            grafikBox.innerHTML += `
+                <div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-bold small">${s._id}</span>
+                        <span class="text-muted small">Total: ${b + r + rb} laporan</span>
+                    </div>
+                    <div class="progress">
+                        ${b > 0 ? `<div class="progress-bar bg-success" style="width: ${pctB}%">${b} (${pctB}%)</div>` : ''}
+                        ${r > 0 ? `<div class="progress-bar bg-warning text-dark" style="width: ${pctR}%">${r} (${pctR}%)</div>` : ''}
+                        ${rb > 0 ? `<div class="progress-bar bg-danger" style="width: ${pctRB}%">${rb} (${pctRB}%)</div>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    muatDashboard();
+</script>
+</body>
+</html>
